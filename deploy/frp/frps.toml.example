@@ -1,0 +1,13 @@
+# Example frps.toml (relay server). relay-setup.sh writes this file for you.
+bindAddr = "0.0.0.0"
+bindPort = 7000
+
+auth.method = "token"
+auth.token = "REPLACE_WITH_THE_TOKEN_FROM_frpc.toml"
+
+# Mapped ports listen on loopback only; nginx is the public entry.
+proxyBindAddr = "127.0.0.1"
+
+log.to = "/var/log/frps.log"
+log.level = "info"
+log.maxDays = 3

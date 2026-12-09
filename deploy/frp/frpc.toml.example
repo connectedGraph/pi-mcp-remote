@@ -1,0 +1,20 @@
+# Example frpc.toml (local machine). install-frpc.sh writes this file for you.
+# Keep it 600: it contains the tunnel token.
+serverAddr = "203.0.113.10"      # relay public IP / hostname
+serverPort = 7000
+
+auth.method = "token"
+auth.token = "REPLACE_WITH_32_BYTES_OF_HEX"   # must match frps.toml
+
+transport.tls.enable = true
+transport.heartbeatInterval = 10
+transport.heartbeatTimeout = 30
+transport.dialServerKeepAlive = 30
+transport.dialServerTimeout = 10
+
+[[proxies]]
+name = "pi-mcp"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 8788
+remotePort = 18788
