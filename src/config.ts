@@ -18,7 +18,7 @@ export interface Config {
 	maxBodyBytes: number;
 	rateLimitPerSecond: number;
 	jobTtlMinutes: number;
-	/** Public base URL of this server behind the tunnel, e.g. https://remote.6767.chat */
+	/** Public base URL of this server behind the tunnel, e.g. https://mcp.example.com */
 	publicUrl: string | undefined;
 	/** Password for the OAuth authorize page; falls back to the static token. */
 	oauthPassword: string | undefined;
