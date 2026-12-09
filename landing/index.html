@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pi-mcp-remote</title>
+<meta name="description" content="把本机的 shell 与文件工具通过 MCP 暴露给云端 LLM，让 Gemini 等聊天界面远程操控你的电脑。">
+<style>
+  :root {
+    --bg: #08090c;
+    --bg-soft: #0e1015;
+    --surface: #13151c;
+    --surface-2: #191c25;
+    --border: #242833;
+    --border-soft: #1b1e27;
+    --text: #e9ebf1;
+    --muted: #9aa1b0;
+    --faint: #6c7385;
+    --accent: #7c93ff;
+    --accent-2: #b18cff;
+    --ok: #58c98a;
+    --radius: 14px;
+    --max: 1120px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, pre { font-family: "JetBrains Mono", "SF Mono", Consolas, monospace; font-size: 0.86em; }
+  code { background: var(--surface-2); border: 1px solid var(--border-soft); padding: 1px 6px; border-radius: 5px; color: #c9d1e6; }
+  pre { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; overflow-x: auto; color: #cfd6e6; }
+  pre code { background: none; border: 0; padding: 0; }
+
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
+  header.nav {
+    position: sticky; top: 0; z-index: 20;
+    backdrop-filter: blur(14px);
+    background: rgba(8,9,12,0.78);
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .nav-inner { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: 0.2px; }
+  .logo .mark {
+    width: 22px; height: 22px; border-radius: 7px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: inline-block;
+  }
+  .nav-links { display: flex; gap: 22px; font-size: 14px; }
+  .nav-links a { color: var(--muted); }
+  .nav-links a:hover { color: var(--text); text-decoration: none; }
+
+  .hero { padding: 96px 0 64px; position: relative; overflow: hidden; }
+  .hero::before {
+    content: ""; position: absolute; inset: -40% 20% auto;
+    height: 520px; background: radial-gradient(closest-side, rgba(124,147,255,0.16), transparent);
+    pointer-events: none;
+  }
+  .eyebrow {
+    font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--faint); margin-bottom: 20px;
+  }
+  h1 { font-size: clamp(38px, 6vw, 62px); line-height: 1.08; margin: 0 0 22px; letter-spacing: -0.02em; font-weight: 700; }
+  h1 .grad {
+    background: linear-gradient(100deg, var(--accent), var(--accent-2) 70%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .lede { font-size: 18px; color: var(--muted); max-width: 640px; margin: 0 0 34px; }
+  .cta-row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 11px 20px; border-radius: 10px; font-size: 14.5px; font-weight: 550;
+    border: 1px solid var(--border); color: var(--text); background: var(--surface);
+  }
+  .btn:hover { text-decoration: none; border-color: #3a4052; }
+  .btn.primary { background: linear-gradient(135deg, #6b82ff, #9a74ff); border-color: transparent; color: #fff; }
+  .btn.primary:hover { filter: brightness(1.08); }
+
+  .flow {
+    margin-top: 64px;
+    display: grid; gap: 0; grid-template-columns: 1fr;
+    border: 1px solid var(--border); border-radius: var(--radius);
+    background: linear-gradient(180deg, var(--surface), var(--bg-soft));
+    padding: 28px;
+  }
+  .flow-row {
+    display: flex; align-items: center; gap: 14px; padding: 14px 0;
+    border-bottom: 1px dashed var(--border-soft);
+  }
+  .flow-row:last-child { border-bottom: 0; }
+  .flow-tag {
+    flex: 0 0 auto; width: 92px; font-size: 12px; color: var(--faint);
+    letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  .flow-main { flex: 1; font-size: 15px; }
+  .flow-main b { font-weight: 600; }
+  .flow-meta { font-size: 13px; color: var(--faint); }
+  .flow-arrow { color: #3d4354; font-size: 18px; }
+
+  section { padding: 76px 0; }
+  section + section { border-top: 1px solid var(--border-soft); }
+  .kicker { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint); margin-bottom: 12px; }
+  h2 { font-size: clamp(26px, 3.6vw, 36px); margin: 0 0 14px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); max-width: 620px; margin: 0 0 36px; }
+
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 22px;
+  }
+  .card h3 { margin: 0 0 8px; font-size: 16.5px; font-weight: 600; }
+  .card p { margin: 0; color: var(--muted); font-size: 14.5px; }
+
+  .steps { display: grid; grid-template-columns: 1fr; gap: 24px; max-width: 860px; }
+  .step {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+  }
+  .step figure { margin: 0; background: #05060a; }
+  .step img { display: block; width: 100%; height: auto; }
+  .step-body { padding: 18px 20px 22px; }
+  .step-no {
+    display: inline-block; font-size: 12px; color: var(--accent);
+    border: 1px solid rgba(124,147,255,0.35); border-radius: 20px;
+    padding: 1px 10px; margin-bottom: 10px;
+  }
+  .step h3 { margin: 0 0 6px; font-size: 16px; }
+  .step p { margin: 0; color: var(--muted); font-size: 14px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+  th { color: var(--faint); font-weight: 500; font-size: 12.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+  td code { white-space: nowrap; }
+
+  .split { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 40px; align-items: start; }
+  .note {
+    border-left: 3px solid var(--accent); background: rgba(124,147,255,0.06);
+    padding: 14px 18px; border-radius: 0 8px 8px 0; color: var(--muted); font-size: 14px; margin-top: 22px;
+  }
+  .warn { border-left-color: #e2a24a; background: rgba(226,162,74,0.07); }
+
+  footer { border-top: 1px solid var(--border-soft); padding: 36px 0 56px; color: var(--faint); font-size: 13.5px; }
+  footer .row { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+
+  @media (max-width: 900px) {
+    .grid-3, .steps, .split { grid-template-columns: 1fr; }
+    .hero { padding: 64px 0 40px; }
+    .step img { height: 260px; }
+    .flow-row { flex-wrap: wrap; }
+    .flow-tag { width: auto; }
+  }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <div class="logo"><span class="mark"></span> pi-mcp-remote</div>
+    <nav class="nav-links">
+      <a href="#connect">接入</a>
+      <a href="#tools">工具</a>
+      <a href="#deploy">部署</a>
+      <a href="#security">安全</a>
+      <a href="https://github.com/connectedGraph/pi-mcp-remote">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <div class="eyebrow">MCP server · self-hosted · MIT</div>
+    <h1>让云端 LLM<br><span class="grad">远程操控你的电脑</span></h1>
+    <p class="lede">
+      pi-mcp-remote 把本机的 shell 与文件工具封装成一个 MCP server，经隧道与反向代理暴露成一条 HTTPS 地址。
+      Gemini 网页、Claude connector 或任何 MCP 客户端都能直接读写文件、执行命令、跟踪后台任务，不需要在云上跑 agent。
+    </p>
+    <div class="cta-row">
+      <a class="btn primary" href="https://github.com/connectedGraph/pi-mcp-remote">获取源码</a>
+      <a class="btn" href="#connect">查看接入步骤</a>
+    </div>
+
+    <div class="flow">
+      <div class="flow-row">
+        <span class="flow-tag">客户端</span>
+        <span class="flow-main"><b>Gemini / Claude / 自定义客户端</b>　发起 MCP 请求</span>
+        <span class="flow-meta">HTTPS + OAuth 或 Bearer</span>
+      </div>
+      <div class="flow-row">
+        <span class="flow-tag">入口</span>
+        <span class="flow-main"><b>反代服务器 nginx</b>　TLS 终止、SSE 不缓冲、路径收敛</span>
+        <span class="flow-meta">mcp.example.com/mcp</span>
+      </div>
+      <div class="flow-row">
+        <span class="flow-tag">隧道</span>
+        <span class="flow-main"><b>frp</b>　把本机回环端口搬到反代服务器的回环端口</span>
+        <span class="flow-meta">TLS + token，仅监听 127.0.0.1</span>
+      </div>
+      <div class="flow-row">
+        <span class="flow-tag">本机</span>
+        <span class="flow-main"><b>pi-mcp-remote</b>　pi 执行内核 + 后台作业 + 审计</span>
+        <span class="flow-meta">127.0.0.1:8788</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section id="why">
+  <div class="wrap">
+    <div class="kicker">为什么</div>
+    <h2>把聊天额度变成远程终端</h2>
+    <p class="sub">云端的 Gemini 网页版本身不带本地执行环境。接上这个 server 之后，聊天里的模型可以直接在你的机器上跑代码、读文件、编译项目。</p>
+    <div class="grid-3">
+      <div class="card">
+        <h3>1 : 1 复用 pi 的执行内核</h3>
+        <p>进程组隔离、输出尾部截断、精确多段编辑、同文件写串行化，全部来自 pi（MIT，<a href="https://github.com/earendil-works/pi">earendil-works/pi</a>）。仅剥离 TUI 依赖并补上远程所需能力。</p>
+      </div>
+      <div class="card">
+        <h3>为远程补齐的桥接层</h3>
+        <p>同步命令默认 120 秒超时，长任务转后台作业；每个会话绑定工作目录；JSONL 审计；只读模式；每 IP 限流。</p>
+      </div>
+      <div class="card">
+        <h3>连接器可直接用的鉴权</h3>
+        <p>静态 Bearer 与 OAuth 2.1 并存。实现 MCP 授权规范的发现、动态注册、PKCE 与 refresh，Gemini 这类只有 URL 输入框的 connector 也能接。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="connect">
+  <div class="wrap">
+    <div class="kicker">接入</div>
+    <h2>Gemini 网页版接入图解</h2>
+    <p class="sub">需要先部署好 server 并拿到公网地址。以下截图来自实际界面，依次对应设置入口、沙箱网络开关、Developer Mode 与连接表单。</p>
+    <div class="steps">
+      <div class="step">
+        <figure><img src="assets/01-settings-menu.png" alt="Gemini 设置菜单"></figure>
+        <div class="step-body">
+          <span class="step-no">第一步</span>
+          <h3>打开设置菜单</h3>
+          <p>在 gemini.google.com 左下角点齿轮。Preferences 分区里的 <b>Task settings</b> 与 <b>Developer Mode</b> 是接入用到的两个入口。</p>
+        </div>
+      </div>
+      <div class="step">
+        <figure><img src="assets/02-task-network.png" alt="Task settings 网络访问"></figure>
+        <div class="step-body">
+          <span class="step-no">第二步</span>
+          <h3>打开沙箱网络访问</h3>
+          <p>Task settings 页面最下方，打开 <b>Network access for remote computer</b>。否则模型虽然能写文件，却无法联网安装依赖或调用 API。</p>
+        </div>
+      </div>
+      <div class="step">
+        <figure><img src="assets/03-dev-mode.png" alt="Developer Mode"></figure>
+        <div class="step-body">
+          <span class="step-no">第三步</span>
+          <h3>进入 Developer Mode</h3>
+          <p>设置里点 <b>Developer Mode</b>，在 Choose an app 弹窗点 <b>Create new</b>。已添加过的 server 会列在列表里。</p>
+        </div>
+      </div>
+      <div class="step">
+        <figure><img src="assets/04-connect-form.png" alt="Connect to an MCP server"></figure>
+        <div class="step-body">
+          <span class="step-no">第四步</span>
+          <h3>填写 MCP server URL</h3>
+          <p>填入 <code>https://你的域名/mcp</code>，展开 Additional settings 填 Client ID 与 Client secret；服务端也接受把 secret 填进 client_id 的情况。</p>
+        </div>
+      </div>
+      <div class="step">
+        <figure><img src="assets/05-authorize.png" alt="授权页"></figure>
+        <div class="step-body">
+          <span class="step-no">第五步</span>
+          <h3>浏览器授权</h3>
+          <p>点 Next 后会打开服务端自带的授权页，输入 <code>PI_MCP_OAUTH_PASSWORD</code> 即可完成连接。之后在对话框里直接用自然语言让模型操作本机。</p>
+        </div>
+      </div>
+    </div>
+    <div class="note">
+      路径会随 Gemini 版本变化。若界面里找不到 Developer Mode，说明账号或地区暂未放开该功能；服务端同时支持标准 MCP 客户端，可用任意支持 Bearer 或 OAuth 的客户端代替。
+    </div>
+  </div>
+</section>
+
+<section id="tools">
+  <div class="wrap">
+    <div class="kicker">工具</div>
+    <h2>四个核心工具与后台作业</h2>
+    <p class="sub">工具描述与参数沿用 pi 的语义，云端模型不需要额外学习。</p>
+    <table>
+      <thead>
+        <tr><th>工具</th><th>作用</th><th>要点</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>bash</code></td><td>执行命令</td><td>cwd、timeout、background；同步默认 120 秒、最长 600 秒</td></tr>
+        <tr><td><code>read</code></td><td>读取文本或图片</td><td>按行区间返回，大文件给出续读提示；图片内联，超过 8 MB 需先压缩</td></tr>
+        <tr><td><code>write</code></td><td>写入文件</td><td>自动创建父目录，同文件写入串行化</td></tr>
+        <tr><td><code>edit</code></td><td>精确多段替换</td><td>唯一匹配校验、模糊匹配兜底、BOM 与 CRLF 原样保留</td></tr>
+        <tr><td><code>job_output</code></td><td>读取后台作业输出</td><td>默认返回未读增量，可等待、可看尾部</td></tr>
+        <tr><td><code>job_list</code> / <code>job_kill</code></td><td>列出与终止作业</td><td>按进程组终止，不残留子进程</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="deploy">
+  <div class="wrap split">
+    <div>
+      <div class="kicker">部署</div>
+      <h2>两台机器，十分钟</h2>
+      <p class="sub">一台运行 pi-mcp-remote 的本机，一台有公网 IP 的反代服务器。MCP 进程只监听回环，公网只暴露一条 HTTPS 路径。</p>
+      <div class="note">
+        仓库内提供 <code>install.sh</code>、<code>deploy/frp/install-frpc.sh</code>、<code>deploy/frp/relay-setup.sh</code> 与 nginx 模板，均可重复执行。
+      </div>
+      <div class="note warn">
+        <code>bash</code> 工具等同于交出整台机器。务必限定 <code>PI_MCP_WORKSPACE</code>，不需要写权限时开启 <code>PI_MCP_READONLY=1</code>，并定期查看审计日志。
+      </div>
+    </div>
+    <div>
+<pre><code># 本机
+git clone https://github.com/connectedGraph/pi-mcp-remote
+cd pi-mcp-remote
+PUBLIC_URL=https://mcp.example.com ./install.sh
+RELAY_HOST=203.0.113.10 ./deploy/frp/install-frpc.sh
+
+# 反代服务器（root）
+sudo ./deploy/frp/relay-setup.sh
+# 把上一步打印的 token 写入 /etc/frp/frps.toml
+sudo certbot certonly --webroot -w /var/www/acme -d mcp.example.com
+sudo cp deploy/nginx/pi-mcp.conf.example /etc/nginx/conf.d/pi-mcp.conf
+sudo nginx -t &amp;&amp; sudo systemctl reload nginx
+
+# 验证
+curl https://mcp.example.com/healthz</code></pre>
+    </div>
+  </div>
+</section>
+
+<section id="security">
+  <div class="wrap">
+    <div class="kicker">安全模型</div>
+    <h2>公网只开一条路径</h2>
+    <div class="grid-3">
+      <div class="card">
+        <h3>不监听公网地址</h3>
+        <p>MCP server 只绑定 127.0.0.1，隧道出口与反代端口也只绑回环。暴露面由 nginx 的 location 精确控制。</p>
+      </div>
+      <div class="card">
+        <h3>两种凭证</h3>
+        <p>静态 Bearer 用于会发自定义头的客户端；OAuth 用于只有 URL 输入框的 connector。token 为 HMAC 签名，access 1 小时、refresh 30 天。</p>
+      </div>
+      <div class="card">
+        <h3>可审计、可降级</h3>
+        <p>每次调用写入 JSONL 审计日志；只读模式关闭写与执行；限流按 IP 生效。隧道断开时反代返回 502，不会静默放行。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap row">
+    <div>pi-mcp-remote · MIT · 执行内核来自 <a href="https://github.com/earendil-works/pi">pi</a></div>
+    <div><a href="https://github.com/connectedGraph/pi-mcp-remote">GitHub</a> · <a href="https://github.com/connectedGraph/pi-mcp-remote/blob/main/skills/pi-mcp-remote/SKILL.md">Agent skill</a> · <a href="https://github.com/connectedGraph/pi-mcp-remote/blob/main/deploy/README.md">部署文档</a></div>
+  </div>
+</footer>
+
+</body>
+</html>

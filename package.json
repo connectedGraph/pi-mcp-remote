@@ -1,0 +1,59 @@
+{
+	"name": "pi-mcp-remote",
+	"version": "0.1.0",
+	"description": "Remote MCP server that exposes pi's shell/file execution core to cloud LLMs over a tunnel, with built-in OAuth for Gemini and other connectors.",
+	"type": "module",
+	"license": "MIT",
+	"author": "connectedGraph",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/connectedGraph/pi-mcp-remote.git"
+	},
+	"homepage": "https://github.com/connectedGraph/pi-mcp-remote#readme",
+	"bugs": {
+		"url": "https://github.com/connectedGraph/pi-mcp-remote/issues"
+	},
+	"keywords": [
+		"mcp",
+		"model-context-protocol",
+		"pi",
+		"remote-shell",
+		"oauth",
+		"gemini",
+		"tunnel",
+		"frp"
+	],
+	"bin": {
+		"pi-mcp-remote": "dist/index.js"
+	},
+	"files": [
+		"dist",
+		"skills",
+		"deploy",
+		"README.md",
+		"README.zh-CN.md",
+		"LICENSE",
+		"CREDITS.md"
+	],
+	"scripts": {
+		"dev": "tsx src/index.ts",
+		"build": "esbuild src/index.ts --bundle --platform=node --format=esm --outfile=dist/index.js --packages=external --banner:js='#!/usr/bin/env node'",
+		"start": "node dist/index.js",
+		"test": "node --test --import tsx tests/*.test.ts",
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@modelcontextprotocol/sdk": "^1.32.2",
+		"diff": "^8.0.4",
+		"typebox": "^1.3.27"
+	},
+	"devDependencies": {
+		"@types/node": "^24.0.0",
+		"esbuild": "^0.25.0",
+		"tsx": "^4.20.0",
+		"typescript": "^5.9.0"
+	},
+	"engines": {
+		"node": ">=22"
+	}
+}

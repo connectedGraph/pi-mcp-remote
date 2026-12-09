@@ -1,0 +1,74 @@
+# pi-mcp-remote reverse proxy.
+#
+# Put this in /etc/nginx/conf.d/pi-mcp.conf on the relay server, replace
+# mcp.example.com with your hostname, then: nginx -t && systemctl reload nginx.
+#
+# This template assumes nginx terminates TLS on 443 directly. If another service
+# already owns 443, keep that service in the stream layer and SNI-route your
+# hostname to the 127.0.0.1:8443 listener below; see deploy/README.md.
+
+server {
+    listen 80;
+    server_name mcp.example.com;
+
+    # Let's Encrypt HTTP-01
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/acme;
+        default_type text/plain;
+        access_log off;
+    }
+
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl http2;
+    server_name mcp.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/mcp.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/mcp.example.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers HIGH:!aNULL:!MD5;
+
+    # Must be >= PI_MCP_MAX_BODY_BYTES (default 16 MB) for large write/edit calls.
+    client_max_body_size 16m;
+
+    location /mcp {
+        proxy_pass http://127.0.0.1:18788;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+
+        # Streamable HTTP replies with SSE; buffering would stall tool calls.
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_request_buffering off;
+        chunked_transfer_encoding on;
+
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    location = /healthz {
+        proxy_pass http://127.0.0.1:18788;
+        proxy_set_header Host $host;
+        access_log off;
+    }
+
+    # OAuth discovery, dynamic client registration, authorize, token.
+    # Required for Gemini / Claude web connectors; harmless for bearer clients.
+    location ~ ^/(\.well-known/|register$|authorize$|token$) {
+        proxy_pass http://127.0.0.1:18788;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 60s;
+    }
+
+    # Everything else stays closed.
+    location / { return 404; }
+}
