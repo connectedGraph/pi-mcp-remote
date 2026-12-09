@@ -5,6 +5,9 @@ tunnel. Point Gemini web, a Claude connector, or any MCP client at one HTTPS URL
 and let the model read files, run commands, and manage background jobs on your
 own machine — no agent runtime in the cloud.
 
+Static project page with the Gemini walkthrough screenshots:
+https://connectedgraph.github.io/pi-mcp-remote/
+
 ```
 Cloud LLM / connector
   └─ https://mcp.example.com/mcp     nginx: TLS, SSE unbuffered

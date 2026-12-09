@@ -2,6 +2,8 @@
 
 把 pi 的 shell 与文件工具封装成远程 MCP server，经隧道暴露成一条 HTTPS 地址，让云端 LLM 直接操控本机。Gemini 网页、Claude connector 或任意 MCP 客户端都能用，云端不需要 agent 运行时。
 
+项目介绍页（含 Gemini 接入截图）：https://connectedgraph.github.io/pi-mcp-remote/
+
 ```
 云端 LLM / 客户端
   └─ https://mcp.example.com/mcp     反代服务器 nginx：TLS、SSE 不缓冲
