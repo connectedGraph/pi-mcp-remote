@@ -3,50 +3,56 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pi-mcp-remote</title>
-<meta name="description" content="把本机的 shell 与文件工具通过 MCP 暴露给云端 LLM，让 Gemini 等聊天界面远程操控你的电脑。">
+<title>pi-mcp-remote · Gemini 远程操控电脑</title>
+<meta name="description" content="Gemini 网页版支持接入自定义 MCP server。pi-mcp-remote 把本机 shell 与文件工具封装成一条 HTTPS 地址，让 Gemini 在聊天里直接操控你的电脑。">
 <style>
   :root {
-    --accent-hue: 252;
-    --accent: hsl(var(--accent-hue), 88%, 68%);
-    --accent-2: #ff9c6e;
-    --accent-3: #6be7d8;
-    --bg: #070a14;
-    --bg-soft: rgba(13, 18, 35, 0.72);
-    --card-bg: rgba(15, 22, 42, 0.64);
-    --card-border: rgba(255, 255, 255, 0.12);
-    --text: #eef2ff;
-    --text-muted: #a6b0cf;
-    --code-bg: rgba(6, 9, 18, 0.78);
+    --g-blue: #4285f4;
+    --g-red: #ea4335;
+    --g-yellow: #fbbc05;
+    --g-green: #34a853;
+
+    --accent: #4c96ff;
+    --accent-2: #9b72cb;
+    --accent-3: #d96570;
+    --bg: #0a0c12;
+    --bg-soft: rgba(14, 17, 26, 0.74);
+    --card-bg: rgba(17, 21, 33, 0.66);
+    --card-border: rgba(255, 255, 255, 0.11);
+    --text: #eef2fb;
+    --text-muted: #a3adc6;
+    --code-bg: rgba(6, 9, 16, 0.8);
     --shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
     --radius: 20px;
+    --figure-bg: rgba(5, 8, 15, 0.45);
   }
   html[data-theme="day"] {
-    --accent: hsl(var(--accent-hue), 74%, 44%);
-    --accent-2: #c94a1f;
-    --accent-3: #0f6e68;
-    --bg: #f6f3ec;
-    --bg-soft: rgba(255, 253, 248, 0.82);
-    --card-bg: rgba(255, 255, 255, 0.78);
-    --card-border: rgba(15, 23, 42, 0.14);
+    --accent: #1a73e8;
+    --accent-2: #7b4fc9;
+    --accent-3: #c5221f;
+    --bg: #f7f8fb;
+    --bg-soft: rgba(255, 255, 255, 0.82);
+    --card-bg: rgba(255, 255, 255, 0.82);
+    --card-border: rgba(15, 23, 42, 0.13);
     --text: #0f172a;
-    --text-muted: #273552;
-    --code-bg: rgba(240, 238, 232, 0.92);
+    --text-muted: #3a4763;
+    --code-bg: rgba(240, 243, 249, 0.94);
     --shadow: 0 18px 48px rgba(34, 42, 68, 0.12);
+    --figure-bg: rgba(15, 23, 42, 0.04);
   }
   html[data-theme="twilight"] {
-    --accent-hue: 22;
-    --accent: #ff9c6e;
-    --accent-2: #ffb871;
-    --accent-3: #ffd2af;
-    --bg: #231829;
-    --bg-soft: rgba(40, 25, 42, 0.62);
-    --card-bg: rgba(48, 28, 44, 0.54);
-    --card-border: rgba(255, 210, 175, 0.2);
-    --text: #fff7f0;
-    --text-muted: #ebd0c0;
-    --code-bg: rgba(24, 14, 28, 0.78);
-    --shadow: 0 20px 60px rgba(20, 8, 20, 0.45);
+    --accent: #8ab4ff;
+    --accent-2: #b58cff;
+    --accent-3: #ff8f9a;
+    --bg: #141128;
+    --bg-soft: rgba(30, 25, 56, 0.66);
+    --card-bg: rgba(36, 30, 66, 0.58);
+    --card-border: rgba(196, 178, 255, 0.2);
+    --text: #f2efff;
+    --text-muted: #c3bce0;
+    --code-bg: rgba(16, 12, 32, 0.8);
+    --shadow: 0 20px 60px rgba(10, 6, 24, 0.5);
+    --figure-bg: rgba(10, 6, 24, 0.4);
   }
 
   * { box-sizing: border-box; }
@@ -55,21 +61,28 @@
     margin: 0;
     background: var(--bg);
     color: var(--text);
-    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+    font-family: "Google Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
     transition: background-color 1.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.8s ease;
   }
   a { color: inherit; text-decoration: none; }
-  a:hover { text-decoration: none; }
 
   .backdrop {
     position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
     background:
-      radial-gradient(60% 50% at 18% 12%, hsla(var(--accent-hue), 85%, 60%, 0.25), transparent 70%),
-      radial-gradient(50% 45% at 85% 20%, rgba(255, 156, 110, 0.16), transparent 65%),
-      radial-gradient(45% 45% at 55% 85%, rgba(107, 231, 216, 0.12), transparent 70%);
+      radial-gradient(48% 42% at 14% 8%, rgba(66, 133, 244, 0.22), transparent 70%),
+      radial-gradient(38% 34% at 86% 12%, rgba(155, 114, 203, 0.16), transparent 66%),
+      radial-gradient(34% 30% at 78% 78%, rgba(217, 101, 112, 0.10), transparent 70%),
+      radial-gradient(36% 32% at 22% 86%, rgba(52, 168, 83, 0.08), transparent 70%);
     transition: background 1.2s ease;
+  }
+  html[data-theme="day"] .backdrop {
+    background:
+      radial-gradient(48% 42% at 14% 8%, rgba(66, 133, 244, 0.16), transparent 70%),
+      radial-gradient(38% 34% at 86% 12%, rgba(234, 67, 53, 0.10), transparent 66%),
+      radial-gradient(34% 30% at 78% 78%, rgba(251, 188, 5, 0.12), transparent 70%),
+      radial-gradient(36% 32% at 22% 86%, rgba(52, 168, 83, 0.10), transparent 70%);
   }
   .shell { position: relative; z-index: 1; }
 
@@ -85,16 +98,11 @@
     max-width: 1180px; margin: 0 auto; padding: 12px 20px;
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
   }
-  .brand-link {
-    display: inline-flex; align-items: center; gap: 8px;
-    font-weight: 800; letter-spacing: -0.02em; font-size: 16px;
-  }
-  .brand-logo {
-    width: 26px; height: 26px; border-radius: 8px;
-    display: grid; place-items: center;
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0b0d17; font-size: 15px; font-weight: 900;
-    box-shadow: 0 6px 18px hsla(var(--accent-hue), 85%, 60%, 0.35);
+  .brand-link { display: inline-flex; align-items: center; gap: 9px; font-weight: 800; letter-spacing: -0.02em; font-size: 16px; }
+  .brand-logo { width: 26px; height: 26px; display: block; }
+  .brand-sub {
+    font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--accent); border: 1px solid var(--card-border); border-radius: 999px; padding: 2px 9px;
   }
   .nav-cluster { display: flex; align-items: center; gap: 18px; }
   .nav-links { display: flex; gap: 18px; font-size: 14px; color: var(--text-muted); }
@@ -109,23 +117,37 @@
   .icon-btn:hover { transform: translateY(-1px); border-color: var(--accent); }
 
   .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
-  .page-stack { display: flex; flex-direction: column; gap: 72px; padding: 64px 0 96px; }
+  .page-stack { display: flex; flex-direction: column; gap: 76px; padding: 60px 0 96px; }
 
   .eyebrow {
     display: inline-block; font-size: 11.5px; font-weight: 700;
     letter-spacing: 0.1em; text-transform: uppercase;
-    color: var(--accent-3); margin-bottom: 10px;
+    color: var(--accent); margin-bottom: 10px;
   }
-  .hero { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .eyebrow .dots { letter-spacing: 0; margin-right: 6px; }
+  .eyebrow .d1 { color: var(--g-blue); }
+  .eyebrow .d2 { color: var(--g-red); }
+  .eyebrow .d3 { color: var(--g-yellow); }
+  .eyebrow .d4 { color: var(--g-green); }
+
+  .hero { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .hero-ring {
+    position: absolute; right: -40px; top: -30px; width: 320px; height: 320px;
+    opacity: 0.55; pointer-events: none;
+    animation: ring-spin 90s linear infinite;
+    filter: drop-shadow(0 0 34px rgba(66, 133, 244, 0.25));
+  }
+  @keyframes ring-spin { to { transform: rotate(360deg); } }
   .hero-title {
     margin: 0 0 16px; font-size: clamp(2.3rem, 4.8vw, 3.85rem);
-    line-height: 1.07; letter-spacing: -0.03em; font-weight: 850;
+    line-height: 1.07; letter-spacing: -0.03em; font-weight: 850; position: relative; z-index: 1;
   }
   .magic-gradient {
-    background: linear-gradient(120deg, var(--accent-2) 0%, var(--accent) 52%, var(--accent-3) 100%);
+    background: linear-gradient(96deg, var(--g-blue) 0%, var(--accent-2) 46%, var(--accent-3) 100%);
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
-  .hero-subhead { margin: 0 0 24px; font-size: 17px; color: var(--text-muted); max-width: 62ch; }
+  .hero-subhead { margin: 0 0 24px; font-size: 17px; color: var(--text-muted); max-width: 64ch; position: relative; z-index: 1; }
+  .hero-subhead b { color: var(--text); font-weight: 650; }
   .hero-cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
 
   .btn-primary, .btn-glass {
@@ -135,11 +157,10 @@
     transition: transform .16s ease, box-shadow .2s ease;
   }
   .btn-primary {
-    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
-    color: #0b0d17; box-shadow: 0 12px 30px hsla(var(--accent-hue), 85%, 60%, 0.28);
+    background: linear-gradient(120deg, var(--g-blue) 0%, var(--accent-2) 68%, var(--accent-3) 100%);
+    color: #fff; box-shadow: 0 12px 30px rgba(66, 133, 244, 0.3);
   }
   .btn-primary:hover, .btn-glass:hover { transform: translateY(-2px); }
-  html[data-theme="day"] .btn-primary { color: #fff; }
   .btn-glass {
     background: var(--card-bg); border-color: var(--card-border);
     color: var(--text); backdrop-filter: blur(14px);
@@ -155,20 +176,16 @@
     transition: background-color .9s ease, border-color .9s ease;
   }
   .flow-card { padding: 10px 24px; }
-  .flow-row {
-    display: flex; align-items: center; gap: 16px; padding: 16px 0;
-    border-bottom: 1px dashed var(--card-border);
-  }
+  .flow-row { display: flex; align-items: center; gap: 16px; padding: 16px 0; border-bottom: 1px dashed var(--card-border); }
   .flow-row:last-child { border-bottom: 0; }
   .flow-tag {
     flex: 0 0 84px; font-size: 11px; font-weight: 800; letter-spacing: .1em;
-    text-transform: uppercase; color: var(--accent-3);
+    text-transform: uppercase; color: var(--accent);
   }
   .flow-main { flex: 1; font-size: 14.5px; }
   .flow-main b { font-weight: 700; }
   .flow-meta { font-size: 12.5px; color: var(--text-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 
-  section[id] { scroll-margin-top: 84px; }
   .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 26px; }
   .section-head h2 { margin: 0; font-size: clamp(1.7rem, 2.8vw, 2.3rem); letter-spacing: -0.02em; font-weight: 850; }
   .section-head p { margin: 0; color: var(--text-muted); max-width: 56ch; font-size: 14.5px; }
@@ -181,24 +198,39 @@
   .pad .card-tag { font-size: 11px; font-weight: 800; letter-spacing: .08em; color: var(--accent); }
   .link-card { transition: transform .16s ease, border-color .2s ease; }
   .link-card:hover { transform: translateY(-3px); border-color: var(--accent); }
+  .pi-mark { width: 26px; height: 26px; display: block; }
 
-  .steps { display: flex; flex-direction: column; gap: 18px; }
-  .step-card { overflow: hidden; }
-  .step-figure { margin: 0; padding: 14px 14px 0; background: transparent; line-height: 0; }
-  .step-figure img { display: block; width: 100%; height: auto; border-radius: 12px; }
-  .step-body { padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 8px; }
+  /* 一图一文，左右交替 */
+  .steps { display: flex; flex-direction: column; gap: 20px; }
+  .step-card { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); align-items: center; overflow: hidden; }
+  .step-card.flip .step-figure { order: 2; }
+  .step-figure {
+    margin: 0; padding: 18px; height: 360px;
+    display: flex; align-items: center; justify-content: center;
+    background:
+      radial-gradient(70% 60% at 30% 20%, rgba(66, 133, 244, 0.14), transparent 70%),
+      radial-gradient(60% 55% at 80% 80%, rgba(155, 114, 203, 0.12), transparent 70%),
+      var(--figure-bg);
+    line-height: 0;
+  }
+  .step-figure img {
+    display: block; width: auto; max-width: 100%; max-height: 324px;
+    border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.4);
+  }
+  .step-body { padding: 30px 34px; display: flex; flex-direction: column; gap: 9px; }
   .step-no {
     align-self: flex-start; padding: 2px 10px; border-radius: 999px;
     font-size: 11.5px; font-weight: 800; letter-spacing: .06em;
-    color: var(--accent); border: 1px solid hsla(var(--accent-hue), 85%, 66%, 0.4);
-    background: hsla(var(--accent-hue), 85%, 66%, 0.08);
+    color: var(--accent); border: 1px solid rgba(76, 150, 255, 0.4);
+    background: rgba(76, 150, 255, 0.09);
   }
-  .step-body h3 { margin: 0; font-size: 1.1rem; font-weight: 750; }
+  .step-body h3 { margin: 0; font-size: 1.16rem; font-weight: 750; }
   .step-body p { margin: 0; color: var(--text-muted); font-size: 14.3px; }
 
   table { width: 100%; border-collapse: collapse; font-size: 14.2px; }
   th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--card-border); vertical-align: top; }
-  th { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-3); font-weight: 800; }
+  th { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 800; }
   tr:last-child td { border-bottom: 0; }
   code {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -215,10 +247,10 @@
 
   .note {
     border-left: 3px solid var(--accent); padding: 12px 16px;
-    background: hsla(var(--accent-hue), 85%, 66%, 0.07);
+    background: rgba(76, 150, 255, 0.08);
     border-radius: 0 12px 12px 0; color: var(--text-muted); font-size: 13.8px;
   }
-  .note.warn { border-left-color: var(--accent-2); background: rgba(255, 156, 110, 0.08); }
+  .note.warn { border-left-color: var(--g-yellow); background: rgba(251, 188, 5, 0.09); }
 
   .site-footer { border-top: 1px solid var(--card-border); background: var(--bg-soft); }
   .footer-inner {
@@ -238,6 +270,13 @@
     .flow-tag { flex-basis: auto; }
     .flow-meta { width: 100%; }
     .header-inner { padding: 10px 16px; }
+    .step-card { grid-template-columns: 1fr; }
+    .step-card.flip .step-figure { order: 0; }
+    .step-figure { height: 300px; padding: 14px; }
+    .step-figure img { max-height: 272px; }
+    .step-body { padding: 22px; }
+    .hero-ring { width: 200px; height: 200px; right: -70px; top: -40px; opacity: .35; }
+    .brand-sub { display: none; }
   }
 </style>
 </head>
@@ -248,8 +287,9 @@
   <header class="site-header">
     <div class="header-inner">
       <a class="brand-link" href="https://github.com/connectedGraph/pi-mcp-remote">
-        <span class="brand-logo">π</span>
+        <img class="brand-logo" src="assets/vendor/gemini-sparkle.svg" alt="Gemini">
         <span>pi-mcp-remote</span>
+        <span class="brand-sub">for Gemini</span>
       </a>
       <div class="nav-cluster">
         <nav class="nav-links">
@@ -268,23 +308,31 @@
     <div class="page-stack">
 
       <section class="hero">
-        <span class="eyebrow">MCP server · self-hosted · MIT</span>
-        <h1 class="hero-title">让云端 LLM<br><span class="magic-gradient">远程操控你的电脑</span></h1>
+        <svg class="hero-ring" viewBox="0 0 200 200" aria-hidden="true">
+          <g fill="none" stroke-width="9" stroke-linecap="round">
+            <circle cx="100" cy="100" r="78" stroke="#4285f4" stroke-dasharray="108 382" transform="rotate(-45 100 100)"/>
+            <circle cx="100" cy="100" r="78" stroke="#ea4335" stroke-dasharray="108 382" transform="rotate(45 100 100)"/>
+            <circle cx="100" cy="100" r="78" stroke="#fbbc05" stroke-dasharray="108 382" transform="rotate(135 100 100)"/>
+            <circle cx="100" cy="100" r="78" stroke="#34a853" stroke-dasharray="108 382" transform="rotate(225 100 100)"/>
+          </g>
+        </svg>
+        <span class="eyebrow"><span class="dots"><span class="d1">●</span> <span class="d2">●</span> <span class="d3">●</span> <span class="d4">●</span></span> Google Gemini · MCP · Self-hosted</span>
+        <h1 class="hero-title">用 Gemini<br><span class="magic-gradient">远程操控你的电脑</span></h1>
         <p class="hero-subhead">
-          pi-mcp-remote 把本机的 shell 与文件工具封装成一个 MCP server，经隧道与反向代理暴露成一条 HTTPS 地址。
-          Gemini 网页、Claude connector 或任何 MCP 客户端都能直接读写文件、执行命令、跟踪后台任务，不需要在云上跑 agent。
+          Gemini 网页版的 Developer Mode 支持接入<b>自定义 MCP server</b>。pi-mcp-remote 把本机的 shell 与文件工具封装成一条 HTTPS 地址，
+          让 Gemini 在聊天里直接读写文件、执行命令、跑后台任务，不需要云上 agent，也不占用 Antigravity 的额度。
         </p>
         <div class="hero-cta-row">
-          <a class="btn-primary" href="https://github.com/connectedGraph/pi-mcp-remote">获取源码</a>
-          <a class="btn-glass" href="#connect">查看接入步骤</a>
+          <a class="btn-primary" href="#connect">Gemini 接入步骤</a>
+          <a class="btn-glass" href="https://github.com/connectedGraph/pi-mcp-remote">获取源码</a>
         </div>
       </section>
 
       <section class="glass-card flow-card" aria-label="架构">
         <div class="flow-row">
-          <span class="flow-tag">客户端</span>
-          <span class="flow-main"><b>Gemini / Claude / 自定义客户端</b>　发起 MCP 请求</span>
-          <span class="flow-meta">HTTPS + OAuth 或 Bearer</span>
+          <span class="flow-tag">Gemini</span>
+          <span class="flow-main"><b>Gemini 网页版</b>　Developer Mode 里的 MCP 客户端</span>
+          <span class="flow-meta">HTTPS + OAuth</span>
         </div>
         <div class="flow-row">
           <span class="flow-tag">入口</span>
@@ -307,12 +355,13 @@
         <div class="section-head">
           <div>
             <span class="eyebrow">为什么</span>
-            <h2>把聊天额度变成远程终端</h2>
+            <h2>把 Gemini 额度变成远程终端</h2>
           </div>
-          <p>云端的 Gemini 网页版本身不带本地执行环境。接上这个 server 之后，聊天里的模型可以直接在你的机器上跑代码、读文件、编译项目。</p>
+          <p>Gemini 网页版本身不带本地执行环境。接上这个 server 之后，聊天里的 Gemini 可以直接在你的机器上跑代码、读文件、编译项目。</p>
         </div>
         <div class="cards-3">
           <article class="glass-card pad link-card">
+            <img class="pi-mark" src="assets/vendor/pi-logo-on-dark.svg" alt="pi">
             <span class="card-tag">执行内核</span>
             <h3>1 : 1 复用 pi</h3>
             <p>进程组隔离、输出尾部截断、精确多段编辑、同文件写串行化，全部来自 pi（MIT，<a href="https://github.com/earendil-works/pi">earendil-works/pi</a>）。仅剥离 TUI 依赖并补上远程所需能力。</p>
@@ -323,9 +372,9 @@
             <p>同步命令默认 120 秒超时，长任务转后台作业；每个会话绑定工作目录；JSONL 审计；只读模式；每 IP 限流。</p>
           </article>
           <article class="glass-card pad link-card">
-            <span class="card-tag">鉴权</span>
-            <h3>连接器可直接用</h3>
-            <p>静态 Bearer 与 OAuth 2.1 并存。实现 MCP 授权规范的发现、动态注册、PKCE 与 refresh，Gemini 这类只有 URL 输入框的 connector 也能接。</p>
+            <span class="card-tag">Gemini 连接</span>
+            <h3>OAuth 开箱可用</h3>
+            <p>静态 Bearer 与 OAuth 2.1 并存。实现 MCP 授权规范的发现、动态注册、PKCE 与 refresh，Gemini 这类只有 URL 输入框的 connector 也能直接接。</p>
           </article>
         </div>
       </section>
@@ -336,7 +385,7 @@
             <span class="eyebrow">接入</span>
             <h2>Gemini 网页版接入图解</h2>
           </div>
-          <p>需要先部署好 server 并拿到公网地址。以下截图来自实际界面，依次对应设置入口、沙箱网络开关、Developer Mode 与连接表单。</p>
+          <p>先部署好 server 并拿到公网地址。以下截图来自实际界面，依次对应设置入口、沙箱网络开关、Developer Mode 与连接表单。</p>
         </div>
         <div class="steps">
           <article class="glass-card step-card">
@@ -347,12 +396,12 @@
               <p>在 gemini.google.com 左下角点齿轮。Preferences 分区里的 <b>Task settings</b> 与 <b>Developer Mode</b> 是接入用到的两个入口。</p>
             </div>
           </article>
-          <article class="glass-card step-card">
+          <article class="glass-card step-card flip">
             <figure class="step-figure"><img src="assets/02-task-network.png" alt="Task settings 网络访问"></figure>
             <div class="step-body">
               <span class="step-no">第二步</span>
               <h3>打开沙箱网络访问</h3>
-              <p>Task settings 页面最下方，打开 <b>Network access for remote computer</b>。否则模型虽然能写文件，却无法联网安装依赖或调用 API。</p>
+              <p>Task settings 页面最下方，打开 <b>Network access for remote computer</b>。否则 Gemini 虽然能写文件，却无法联网安装依赖或调用 API。</p>
             </div>
           </article>
           <article class="glass-card step-card">
@@ -363,7 +412,7 @@
               <p>设置里点 <b>Developer Mode</b>，在 Choose an app 弹窗点 <b>Create new</b>。已添加过的 server 会列在列表里。</p>
             </div>
           </article>
-          <article class="glass-card step-card">
+          <article class="glass-card step-card flip">
             <figure class="step-figure"><img src="assets/04-connect-form.png" alt="Connect to an MCP server"></figure>
             <div class="step-body">
               <span class="step-no">第四步</span>
@@ -376,7 +425,7 @@
             <div class="step-body">
               <span class="step-no">第五步</span>
               <h3>浏览器授权</h3>
-              <p>点 Next 后会打开服务端自带的授权页，输入 <code>PI_MCP_OAUTH_PASSWORD</code> 即可完成连接。之后在对话框里直接用自然语言让模型操作本机。</p>
+              <p>点 Next 后会打开服务端自带的授权页，输入 <code>PI_MCP_OAUTH_PASSWORD</code> 即可完成连接。之后在对话框里直接用自然语言让 Gemini 操作本机。</p>
             </div>
           </article>
         </div>
@@ -389,7 +438,7 @@
         <div class="section-head">
           <div>
             <span class="eyebrow">工具</span>
-            <h2>四个核心工具与后台作业</h2>
+            <h2>Gemini 可调用的工具</h2>
           </div>
           <p>工具描述与参数沿用 pi 的语义，云端模型不需要额外学习。</p>
         </div>
@@ -461,7 +510,7 @@ curl https://mcp.example.com/healthz</code></pre>
           <article class="glass-card pad">
             <span class="card-tag">凭证</span>
             <h3>两种认证并存</h3>
-            <p>静态 Bearer 用于会发自定义头的客户端；OAuth 用于只有 URL 输入框的 connector。token 为 HMAC 签名，access 1 小时、refresh 30 天。</p>
+            <p>静态 Bearer 用于会发自定义头的客户端；OAuth 用于只有 URL 输入框的 Gemini connector。token 为 HMAC 签名，access 1 小时、refresh 30 天。</p>
           </article>
           <article class="glass-card pad">
             <span class="card-tag">审计</span>
@@ -477,7 +526,7 @@ curl https://mcp.example.com/healthz</code></pre>
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-brand">
-        <span class="brand-logo">π</span>
+        <img class="pi-mark" src="assets/vendor/pi-logo-on-dark.svg" alt="pi">
         <strong>pi-mcp-remote · MIT</strong>
       </div>
       <div class="footer-links">
